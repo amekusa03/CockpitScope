@@ -28,6 +28,7 @@ class FirstFragment : Fragment() {
     private var isReplaying = false
     private var dataJob: Job? = null
     private var recBlinkJob: Job? = null
+    private var sniffJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
