@@ -151,6 +151,51 @@ class ObdBluetoothManager {
         return socket?.isConnected ?: false
     }
 
+    suspend fun startCanSniffing(onFrame: (String) -> Unit) = withContext(Dispatchers.IO) {
+        try {
+            onFrame("> AT MA")
+            sendCommand("AT MA")
+            val stream = inputStream ?: return@withContext
+            val buffer = ByteArray(1024)
+            val lineBuilder = StringBuilder()
+            while (isConnected()) {
+                val available = stream.available()
+                if (available > 0) {
+                    val bytesRead = stream.read(buffer, 0, minOf(available, buffer.size))
+                    if (bytesRead > 0) {
+                        for (i in 0 until bytesRead) {
+                            val c = buffer[i].toInt().toChar()
+                            if (c == '\r' || c == '\n') {
+                                val line = lineBuilder.toString().trim()
+                                if (line.isNotEmpty()) {
+                                    onFrame("< $line")
+                                    Log.d("ObdCanSniff", line)
+                                }
+                                lineBuilder.clear()
+                            } else {
+                                lineBuilder.append(c)
+                            }
+                        }
+                    }
+                } else {
+                    kotlinx.coroutines.delay(10)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("ObdBluetooth", "Sniffing error", e)
+            onFrame("! ERROR: ${e.message}")
+        }
+    }
+
+    fun stopCanSniffing() {
+        try {
+            outputStream?.write("\r".toByteArray())
+            outputStream?.flush()
+        } catch (e: Exception) {
+            Log.e("ObdBluetooth", "Stop sniffing error", e)
+        }
+    }
+
     fun close() {
         try {
             socket?.close()

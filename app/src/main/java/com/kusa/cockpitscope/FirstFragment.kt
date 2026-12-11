@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
 import com.kusa.cockpitscope.databinding.FragmentFirstBinding
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -115,11 +116,34 @@ class FirstFragment : Fragment() {
             binding.tvStatus.text = "File: ${File(path).name}"
             binding.layoutRecIndicator.visibility = View.VISIBLE
             startRecBlinking()
+
+            // 常に生ログファイル（can_sniff_*.txt）を作成し、コマンド送信履歴も記録する
+            val rawPath = logger.startRawLogging()
+            if (rawPath != null) {
+                Toast.makeText(context, "CAN Sniffing Started: ${File(rawPath).name}", Toast.LENGTH_SHORT).show()
+            }
+
+            // OBD接続中の場合はAT MAスニッフィングと送信履歴記録を開始
+            if (obdBluetoothManager.isConnected()) {
+                sniffJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                    obdBluetoothManager.startCanSniffing { line ->
+                        logger.logRawLine(line)
+                    }
+                }
+            } else {
+                logger.logRawLine("! WARNING: OBD is not connected when recording started.")
+            }
         }
     }
 
     private fun stopRecording() {
         logger.stopLogging()
+        if (logger.isRawLogging()) {
+            logger.stopRawLogging()
+            obdBluetoothManager.stopCanSniffing()
+            sniffJob?.cancel()
+            Toast.makeText(context, "CAN Sniffing Saved", Toast.LENGTH_SHORT).show()
+        }
         isRecording = false
         binding.tvStatus.text = "Saved"
         binding.layoutRecIndicator.visibility = View.GONE

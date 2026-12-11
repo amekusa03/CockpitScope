@@ -15,20 +15,22 @@ class TelemetryLogger(private val context: Context) {
     private var currentFile: File? = null
     private var isLogging = false
 
+    private var rawPrintWriter: PrintWriter? = null
+    private var rawFile: File? = null
+    private var isRawLogging = false
+
     fun startLogging(): String? {
         if (isLogging) return currentFile?.absolutePath
 
         val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
         val fileName = "telemetry_$timeStamp.csv"
         
-        // アプリ専用の外部ストレージディレクトリを使用
         val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
         val file = File(dir, fileName)
         
         try {
             val fos = FileOutputStream(file)
             printWriter = PrintWriter(fos)
-            // ヘッダーの書き込み
             printWriter?.println("timestamp,id,value")
             
             currentFile = file
@@ -57,6 +59,48 @@ class TelemetryLogger(private val context: Context) {
     }
 
     fun isLogging(): Boolean = isLogging
+
+    fun startRawLogging(): String? {
+        if (isRawLogging) return rawFile?.absolutePath
+
+        val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+        val fileName = "can_sniff_$timeStamp.txt"
+
+        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
+        val file = File(dir, fileName)
+
+        try {
+            val fos = FileOutputStream(file)
+            rawPrintWriter = PrintWriter(fos)
+            rawFile = file
+            isRawLogging = true
+            rawPrintWriter?.println("=== CAN Sniffing Log Started at ${Date()} ===")
+            rawPrintWriter?.flush()
+            return file.absolutePath
+        } catch (e: Exception) {
+            e.printStackTrace()
+            return null
+        }
+    }
+
+    fun logRawLine(line: String) {
+        if (!isRawLogging) return
+        val timestamp = System.currentTimeMillis()
+        rawPrintWriter?.println("[$timestamp] $line")
+        rawPrintWriter?.flush()
+    }
+
+    fun stopRawLogging() {
+        if (!isRawLogging) return
+
+        rawPrintWriter?.println("=== CAN Sniffing Log Stopped at ${Date()} ===")
+        rawPrintWriter?.flush()
+        rawPrintWriter?.close()
+        rawPrintWriter = null
+        isRawLogging = false
+    }
+
+    fun isRawLogging(): Boolean = isRawLogging
 
     fun getLogs(): List<File> {
         val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
